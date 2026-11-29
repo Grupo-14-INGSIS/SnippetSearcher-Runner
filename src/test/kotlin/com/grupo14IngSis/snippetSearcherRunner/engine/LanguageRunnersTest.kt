@@ -5,6 +5,7 @@ import com.grupo14IngSis.snippetSearcherRunner.plugins.FormattingPlugin
 import com.grupo14IngSis.snippetSearcherRunner.plugins.LintOutcome
 import com.grupo14IngSis.snippetSearcherRunner.plugins.LintReport
 import com.grupo14IngSis.snippetSearcherRunner.plugins.ValidationPlugin
+import com.grupo14IngSis.snippetSearcherRunner.service.inputprovider.ExecutionInputProvider
 import io.mockk.every
 import io.mockk.mockk
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -62,5 +63,20 @@ class LanguageRunnersTest {
         val report = LintReport(LintOutcome.COMPLIANT, "SUCCESS")
         every { analyzerPlugin.lint("let a = 1;", rules + ("version" to "1.1")) } returns report
         assertSame(report, printScript.lint("let a = 1;", rules, "1.1"))
+    }
+
+    @Test
+    fun `execute corre el codigo con el interprete y manda cada linea impresa`() {
+        val printed = mutableListOf<String>()
+        val input = ExecutionInputProvider(mapOf("NAME" to "Lari"))
+        input.enqueueInput("Juana")
+
+        printScript.execute(
+            "let a: string = readInput(\"name?\");\nprintln(\"hola \" + a);\nprintln(readEnv(\"NAME\"));",
+            "1.1",
+            input,
+        ) { printed.add(it) }
+
+        assertEquals(listOf("hola Juana", "Lari"), printed)
     }
 }

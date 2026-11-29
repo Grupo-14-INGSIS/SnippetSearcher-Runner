@@ -1,22 +1,23 @@
 package com.grupo14IngSis.snippetSearcherRunner.service
 
 import com.grupo14IngSis.snippetSearcherRunner.dto.ExecutionEventType
+import com.grupo14IngSis.snippetSearcherRunner.engine.LanguageRunner
 import com.grupo14IngSis.snippetSearcherRunner.service.inputprovider.ExecutionInputProvider
 import com.grupo14IngSis.snippetSearcherRunner.storage.SnippetStorage
-import runner.src.main.kotlin.Runner
-import java.io.File.createTempFile
 import java.util.Collections
 import java.util.concurrent.CancellationException
 import kotlin.concurrent.thread
 
 /**
- * Execution instance of a single PrintScript snippet. There is a `SnippetExecution` for each running execution.
+ * Execution instance of a single snippet. There is a `SnippetExecution` for each running execution.
+ * Cómo se ejecuta el código lo decide el [languageRunner] del lenguaje del snippet.
  */
 class SnippetExecution(
     private val snippetId: String,
     private val version: String,
     private val environment: Map<String, String>,
     private val storage: SnippetStorage,
+    private val languageRunner: LanguageRunner,
     /** Se llama con cada línea apenas se produce (isPrompt = es el prompt de un readInput): output en vivo. */
     private val onLine: ((line: String, isPrompt: Boolean) -> Unit)? = null,
 ) {
@@ -70,26 +71,14 @@ class SnippetExecution(
      * Start snippet execution on a separated thread
      */
     fun start(): Boolean {
-        val runner = Runner()
-
         executionThread =
             thread(start = true) {
-                val tempFile = createTempFile(snippetId, ".ps")
                 try {
                     val snippet =
                         storage.get(snippetId)
                             ?: throw IllegalArgumentException("Snippet $snippetId not found")
-                    tempFile.writeText(snippet)
-                    tempFile.deleteOnExit()
-                    val snippetPath = tempFile.absolutePath
 
-                    runner.executionCommand(
-                        listOf(snippetPath, version),
-                        this.inputProvider,
-                        printer = { output ->
-                            onOutput(output.toString())
-                        },
-                    )
+                    languageRunner.execute(snippet, version, this.inputProvider) { output -> onOutput(output) }
 
                     onOutput("Execution finished")
                     status = ExecutionEventType.COMPLETED
@@ -102,8 +91,6 @@ class SnippetExecution(
                 } catch (e: Exception) {
                     onOutput("Unexpected error: ${e.message}")
                     status = ExecutionEventType.ERROR
-                } finally {
-                    tempFile.delete()
                 }
             }
         return true

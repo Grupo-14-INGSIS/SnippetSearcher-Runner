@@ -2,6 +2,11 @@ package com.grupo14IngSis.snippetSearcherRunner.service
 
 import com.grupo14IngSis.snippetSearcherRunner.client.AssetServiceClient
 import com.grupo14IngSis.snippetSearcherRunner.dto.ExecutionEventType
+import com.grupo14IngSis.snippetSearcherRunner.engine.LanguageRunnerRegistry
+import com.grupo14IngSis.snippetSearcherRunner.engine.PrintScriptLanguageRunner
+import com.grupo14IngSis.snippetSearcherRunner.plugins.AnalyzerPlugin
+import com.grupo14IngSis.snippetSearcherRunner.plugins.FormattingPlugin
+import com.grupo14IngSis.snippetSearcherRunner.plugins.ValidationPlugin
 import com.grupo14IngSis.snippetSearcherRunner.storage.SnippetStorage
 import io.mockk.every
 import io.mockk.mockk
@@ -21,7 +26,12 @@ class ExecutionServiceTest {
         progress = mockk(relaxed = true)
         every { progress.key(any(), any(), any()) } answers
             { "execution:${firstArg<String>()}:${secondArg<String>()}:${thirdArg<String>()}" }
-        executionService = ExecutionService(SnippetStorage(assetServiceClient), progress)
+        executionService =
+            ExecutionService(
+                SnippetStorage(assetServiceClient),
+                progress,
+                LanguageRunnerRegistry(listOf(PrintScriptLanguageRunner(ValidationPlugin(), FormattingPlugin(), AnalyzerPlugin()))),
+            )
     }
 
     private lateinit var progress: ExecutionProgressStore

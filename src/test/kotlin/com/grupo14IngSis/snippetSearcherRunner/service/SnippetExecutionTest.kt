@@ -1,6 +1,10 @@
 package com.grupo14IngSis.snippetSearcherRunner.service
 
 import com.grupo14IngSis.snippetSearcherRunner.client.AssetServiceClient
+import com.grupo14IngSis.snippetSearcherRunner.engine.PrintScriptLanguageRunner
+import com.grupo14IngSis.snippetSearcherRunner.plugins.AnalyzerPlugin
+import com.grupo14IngSis.snippetSearcherRunner.plugins.FormattingPlugin
+import com.grupo14IngSis.snippetSearcherRunner.plugins.ValidationPlugin
 import com.grupo14IngSis.snippetSearcherRunner.storage.SnippetStorage
 import inputprovider.src.main.kotlin.ConsoleInputProvider
 import io.mockk.every
@@ -23,6 +27,7 @@ class SnippetExecutionTest {
                 "1.1",
                 mapOf(),
                 SnippetStorage(assetService),
+                PrintScriptLanguageRunner(ValidationPlugin(), FormattingPlugin(), AnalyzerPlugin()),
             )
     }
 

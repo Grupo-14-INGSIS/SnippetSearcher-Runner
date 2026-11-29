@@ -2,6 +2,7 @@ package com.grupo14IngSis.snippetSearcherRunner.service
 
 import com.grupo14IngSis.snippetSearcherRunner.dto.ExecutionEventType
 import com.grupo14IngSis.snippetSearcherRunner.dto.ExecutionResponse
+import com.grupo14IngSis.snippetSearcherRunner.engine.LanguageRunnerRegistry
 import com.grupo14IngSis.snippetSearcherRunner.storage.SnippetStorage
 import org.springframework.stereotype.Service
 import java.util.concurrent.ConcurrentHashMap
@@ -11,6 +12,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 class ExecutionService(
     private val storage: SnippetStorage,
     private val progress: ExecutionProgressStore,
+    private val registry: LanguageRunnerRegistry,
 ) {
     private val activeExecutions: MutableMap<String, SnippetExecution> = ConcurrentHashMap()
 
@@ -35,7 +37,12 @@ class ExecutionService(
         version: String,
         environment: Map<String, String>,
         inputs: List<String> = emptyList(),
+        // La ejecución interactiva todavía no recibe el lenguaje desde App: por ahora siempre PrintScript
+        language: String = "printscript",
     ): ExecutionResponse {
+        val languageRunner =
+            registry.getRunner(language)
+                ?: return ExecutionResponse(ExecutionEventType.ERROR, listOf("Unsupported language: $language"))
         if (activeExecutions.size >= maxConcurrentExecutions) {
             return ExecutionResponse(
                 ExecutionEventType.ERROR,
@@ -65,6 +72,7 @@ class ExecutionService(
                 version,
                 environment,
                 storage,
+                languageRunner,
             ) { line, _ -> if (live.get()) progress.append(progressKey, line) }
 
         activeExecutions[executionId] = execution

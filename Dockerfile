@@ -9,6 +9,8 @@ WORKDIR /app
 ARG GITHUB_USERNAME
 ARG GITHUB_TOKEN
 
+#dos veces, para que funcione tatno del compose como del CI
+
 COPY . .
 
 RUN gradle bootJar -x test \
