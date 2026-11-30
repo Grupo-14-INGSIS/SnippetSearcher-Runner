@@ -5,6 +5,11 @@ import com.grupo14IngSis.snippetSearcherRunner.dto.ExecutionEventType
 import com.grupo14IngSis.snippetSearcherRunner.dto.TestRequest
 import com.grupo14IngSis.snippetSearcherRunner.dto.TestResponse
 import com.grupo14IngSis.snippetSearcherRunner.dto.TestResult
+import com.grupo14IngSis.snippetSearcherRunner.engine.LanguageRunnerRegistry
+import com.grupo14IngSis.snippetSearcherRunner.engine.PrintScriptLanguageRunner
+import com.grupo14IngSis.snippetSearcherRunner.plugins.AnalyzerPlugin
+import com.grupo14IngSis.snippetSearcherRunner.plugins.FormattingPlugin
+import com.grupo14IngSis.snippetSearcherRunner.plugins.ValidationPlugin
 import com.grupo14IngSis.snippetSearcherRunner.service.ExecutionProgressStore
 import com.grupo14IngSis.snippetSearcherRunner.storage.SnippetStorage
 import io.mockk.every
@@ -18,7 +23,21 @@ import kotlin.test.assertNotNull
 class TestingJobControllerTest {
     private val assetServiceClient: AssetServiceClient = mockk()
     private val progress: ExecutionProgressStore = mockk(relaxed = true)
-    private val testingJobController = TestingJobController(SnippetStorage(assetServiceClient), progress)
+    private val registry =
+        LanguageRunnerRegistry(listOf(PrintScriptLanguageRunner(ValidationPlugin(), FormattingPlugin(), AnalyzerPlugin())))
+    private val testingJobController = TestingJobController(SnippetStorage(assetServiceClient), progress, registry)
+
+    @Test
+    fun `a test for an unsupported language is rejected without running anything`() {
+        val request = TestRequest("snippet-1", "u1", "1.1", emptyMap(), emptyList(), emptyList(), language = "java")
+
+        val response = testingJobController.testSnippet(request)
+
+        assertEquals(400, response.statusCode.value())
+        assertEquals(TestResult.ERROR, response.body?.result)
+        assertEquals("Unsupported language: java", response.body?.message)
+        verify(exactly = 0) { assetServiceClient.getAsset(any(), any()) }
+    }
 
     @Test
     fun `test output is published line by line while it runs, without prompts`() {

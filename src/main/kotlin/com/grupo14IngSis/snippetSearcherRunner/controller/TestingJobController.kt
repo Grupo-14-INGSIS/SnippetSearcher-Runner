@@ -4,6 +4,8 @@ import com.grupo14IngSis.snippetSearcherRunner.dto.ExecutionEventType
 import com.grupo14IngSis.snippetSearcherRunner.dto.TestRequest
 import com.grupo14IngSis.snippetSearcherRunner.dto.TestResponse
 import com.grupo14IngSis.snippetSearcherRunner.dto.TestResult
+import com.grupo14IngSis.snippetSearcherRunner.engine.LanguageRunner
+import com.grupo14IngSis.snippetSearcherRunner.engine.LanguageRunnerRegistry
 import com.grupo14IngSis.snippetSearcherRunner.service.ExecutionProgressStore
 import com.grupo14IngSis.snippetSearcherRunner.service.SnippetExecution
 import com.grupo14IngSis.snippetSearcherRunner.storage.SnippetStorage
@@ -18,6 +20,7 @@ import org.springframework.web.bind.annotation.RestController
 class TestingJobController(
     private val storage: SnippetStorage,
     private val progress: ExecutionProgressStore,
+    private val registry: LanguageRunnerRegistry,
 ) {
     private val maxTestMillis = 60_000L
 
@@ -31,6 +34,7 @@ class TestingJobController(
      *     {
      *         snippetId: String,
      *         userId: String,
+     *         language: String, (opcional, default "printscript")
      *         version: String,
      *         environment: Map<String, String>,
      *         input: List<String>,
@@ -49,10 +53,15 @@ class TestingJobController(
     fun testSnippet(
         @RequestBody request: TestRequest,
     ): ResponseEntity<TestResponse> {
+        val languageRunner =
+            registry.getRunner(request.language)
+                ?: return ResponseEntity
+                    .badRequest()
+                    .body(TestResponse(emptyList(), TestResult.ERROR, "Unsupported language: ${request.language}"))
         // Output en vivo del test (US #9): solo lo que imprime println, que es lo que se compara
         val progressKey = progress.key(ExecutionProgressStore.TEST, request.userId, request.snippetId)
         progress.start(progressKey)
-        val response = runTest(request, progressKey)
+        val response = runTest(request, languageRunner, progressKey)
         val body = response.body
         progress.finish(progressKey, if (body?.result == TestResult.ERROR) ExecutionEventType.ERROR else ExecutionEventType.COMPLETED)
         return response
@@ -60,6 +69,7 @@ class TestingJobController(
 
     private fun runTest(
         request: TestRequest,
+        languageRunner: LanguageRunner,
         progressKey: String,
     ): ResponseEntity<TestResponse> {
         val result: TestResponse
@@ -69,6 +79,7 @@ class TestingJobController(
                 request.version,
                 request.environment,
                 storage,
+                languageRunner,
             ) { line, isPrompt ->
                 if (!isPrompt && line != "Execution finished") progress.append(progressKey, line)
             }

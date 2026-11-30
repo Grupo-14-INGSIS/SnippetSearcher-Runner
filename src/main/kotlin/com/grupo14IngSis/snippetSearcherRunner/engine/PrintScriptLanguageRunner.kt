@@ -4,7 +4,10 @@ import com.grupo14IngSis.snippetSearcherRunner.plugins.AnalyzerPlugin
 import com.grupo14IngSis.snippetSearcherRunner.plugins.FormattingPlugin
 import com.grupo14IngSis.snippetSearcherRunner.plugins.LintReport
 import com.grupo14IngSis.snippetSearcherRunner.plugins.ValidationPlugin
+import com.grupo14IngSis.snippetSearcherRunner.service.inputprovider.ExecutionInputProvider
 import org.springframework.stereotype.Component
+import runner.src.main.kotlin.Runner
+import java.io.File
 
 @Component
 class PrintScriptLanguageRunner(
@@ -36,6 +39,26 @@ class PrintScriptLanguageRunner(
         rules: Map<String, Any>,
         version: String,
     ): LintReport = analyzerPlugin.lint(code, rules + ("version" to version))
+
+    // El intérprete de PrintScript lee el código de un archivo: se escribe en uno temporal y se borra al terminar
+    override fun execute(
+        code: String,
+        version: String,
+        input: ExecutionInputProvider,
+        print: (String) -> Unit,
+    ) {
+        val tempFile = File.createTempFile("snippet", ".$fileExtension")
+        try {
+            tempFile.writeText(code)
+            Runner().executionCommand(
+                listOf(tempFile.absolutePath, version),
+                input,
+                printer = { output -> print(output.toString()) },
+            )
+        } finally {
+            tempFile.delete()
+        }
+    }
 
     companion object {
         private val VALIDATION_ERRORS = listOf("ERROR", "Exception", "Syntax error", "Parsing error")
